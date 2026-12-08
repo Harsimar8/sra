@@ -25,12 +25,14 @@ const TECH = [
   "Accessibility", "Design Systems", "Performance", "Security", "Agile", "Scrum", "SEO", "Salesforce",
   "SAP", "AutoCAD", "SolidWorks", "Embedded C", "Arduino", "Raspberry Pi", "IoT", "Blockchain",
   "Solidity", "Unity", "PDF generation",
+  "Photoshop", "Illustrator", "InDesign", "Canva", "Adobe XD", "After Effects", "Premiere Pro", "Lightroom",
+  "Sketch", "Blender", "Typography", "Branding", "UI Design", "UX Design", "Prototyping", "Wireframing",
 ];
 
 const HEADINGS = {
   summary: /^(professional\s+)?(summary|profile|objective|about( me)?|career objective):?\s*$/i,
   experience: /^(work\s+|professional\s+)?(experience|employment( history)?|work history|internships?):?\s*$/i,
-  projects: /^(academic\s+|personal\s+|key\s+|my\s+)?projects?:?\s*$/i,
+  projects: /^(academic\s+|personal\s+|key\s+|my\s+|selected\s+|notable\s+|major\s+|side\s+)?(projects?|work|portfolio|case studies|work samples)( (&|and) \w+)?:?\s*$/i,
   skills: /^(technical\s+|key\s+|core\s+)?(skills|competencies|technologies|tech stack|tools)( & tools| and tools)?:?\s*$/i,
   education: /^education|academic (details|qualifications?)?:?\s*$/i,
   achievements: /^(achievements|awards|accomplishments|honou?rs|certifications?|certificates|extra[- ]?curricular.*|positions? of responsibility|leadership|activities|volunteering):?\s*$/i,
@@ -99,7 +101,7 @@ export function analyzeResume(text = "") {
   for (const line of roleSource) {
     if (line.length > 140 || ACTION.test(line)) continue;
     if (ROLE_WORDS.test(line) && (DATE.test(line) || /\s[—–|-]\s|,| at /.test(line))) {
-      const parts = line.replace(/\(.*?\)/g, "").split(/\s[—–|]\s|\s-\s|\s\|\s| at /i);
+      const parts = line.replace(/\(.*?\)/g, "").split(/\s[—–|]\s|\s-\s|\s\|\s| at |,\s+/i);
       const title = parts[0].trim();
       const org = (parts[1] || "").split(/,|\d/)[0].trim();
       if (title.length > 2 && !roles.some((r) => r.title === title && r.org === org)) {
@@ -118,15 +120,8 @@ export function analyzeResume(text = "") {
     if (!projects.some((p) => p.name === name)) projects.push({ name, tech, line });
   }
 
-  // Fallback: if no projects section was found, scan short non-action lines as possible project titles.
-  if (projects.length === 0) {
-    for (const line of all) {
-      if (line.length > 110 || ACTION.test(line)) continue;
-      const name = titleOf(line);
-      if (name.length < 3 || name.split(" ").length > 8 || /^(tech|stack|tools|link|summary|experience|education|skills|projects|achievements|awards|certifications)/i.test(name)) continue;
-      if (!projects.some((p) => p.name === name)) projects.push({ name, tech: "", line });
-    }
-  }
+  // No projects section means no project questions. (Guessing from random short lines produced
+  // "projects" like the candidate's name, website and job titles.)
 
   // Achievements: sentences starting with an action verb, or with a number.
   const achievements = [];
@@ -403,7 +398,7 @@ export const DEFAULT_MODELS = {
   ollama: "llama3.1",
   openai: "gpt-4o-mini",
   anthropic: "claude-sonnet-5-5",
-  gemini: "gemini-2.0-flash",
+  gemini: "gemini-3.1-flash-lite", // fastest: ~5s for 10 questions (3.5-flash took ~45s)
   groq: "llama-3.3-70b-versatile",
 };
 
@@ -446,17 +441,36 @@ function parseJson(raw) {
     }));
 }
 
+// The key for a provider: the one saved in Settings, or (Gemini only) the VITE_GEMINI_API_KEY in .env.
+export function keyFor(settings) {
+  const { provider } = settings;
+  return settings.apiKeys?.[provider]?.trim() || (provider === "gemini" ? import.meta.env.VITE_GEMINI_API_KEY || "" : "");
+}
+
 export function aiReady(settings) {
-  return settings.provider === "ollama" || Boolean(settings.apiKeys?.[settings.provider]);
+  return settings.provider === "ollama" || Boolean(keyFor(settings));
+}
+
+// Tiny real request used by the Settings "Test connection" button. Returns { seconds, model }.
+export async function testConnection(settings) {
+  const started = Date.now();
+  let model = "";
+  const sample = ["Test Candidate", "Projects", "Demo App — React, Node.js", "Built a small demo app."].join("\n");
+  await aiQuestions(sample, { role: "Developer", company: "Test" }, settings, {
+    count: 1, exclude: [], categories: ["Project"], language: "English", level: "Fresher", onModel: (m) => { model = m; },
+  });
+  return { seconds: (Date.now() - started) / 1000, model };
 }
 
 export async function aiQuestions(text, job, settings, opts) {
   const { provider } = settings;
   const model = settings.model || DEFAULT_MODELS[provider];
-  const key = settings.apiKeys?.[provider] || import.meta.env.VITE_GEMINI_API_KEY;
+  const key = keyFor(settings);
+  if (provider !== "ollama" && !key) throw new Error("No API key for " + provider + ". Add one in Settings.");
   const prompt = buildPrompt(text, job, opts);
   let res;
   let raw;
+  let used = model; // the model that actually answered (Gemini may fall back to another)
 
   if (provider === "ollama") {
     const base = (settings.ollamaUrl || "http://localhost:11434").replace(/\/$/, "");
@@ -490,22 +504,47 @@ export async function aiQuestions(text, job, settings, opts) {
     if (!res.ok) throw new Error(`Anthropic: ${res.status} ${await res.text()}`);
     raw = (await res.json()).content?.map((b) => b.text || "").join("");
   } else if (provider === "gemini") {
-    res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.9, responseMimeType: "application/json" },
-        }),
+    // Gemini returns 503 ("high demand") / 429 often, so retry, then fall back to a second model.
+    const models = [...new Set([model, "gemini-3.5-flash-lite", "gemini-3.5-flash"])];
+    let lastError;
+    for (const [i, m] of models.entries()) {
+      console.debug("[ai] trying", m);
+      for (let attempt = 0; attempt < 2 && !raw; attempt += 1) {
+        try {
+          res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              signal: AbortSignal.timeout(i === 0 ? 15000 : 30000), // a stuck model moves on to the next one
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                // Minimal thinking: question writing does not need reasoning, and thinking is slow.
+                generationConfig: { temperature: 0.9, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "minimal" } },
+              }),
+            }
+          );
+        } catch (err) {
+          lastError = new Error(`Gemini ${m}: ${err.name === "TimeoutError" ? `no answer in ${i === 0 ? 15 : 30}s` : err.message}`);
+          break; // timed out or network error: next model
+        }
+        if (res.ok) {
+          raw = (await res.json()).candidates?.[0]?.content?.parts?.map((p) => p.text).join("");
+          used = m;
+          break;
+        }
+        lastError = new Error(`Gemini ${m}: ${res.status} ${(await res.text()).slice(0, 200)}`);
+        if ([400, 401, 403].includes(res.status)) throw new Error(`Gemini rejected the API key or this account has no access (HTTP ${res.status}). Check the key in Settings.`); // bad key / no access: other models will not help
+        if (![429, 500, 503].includes(res.status)) break; // e.g. 404 unknown model: try the next model
+        await new Promise((r) => setTimeout(r, 1000));
       }
-    );
-    if (!res.ok) throw new Error(`Gemini: ${res.status} ${await res.text()}`);
-    raw = (await res.json()).candidates?.[0]?.content?.parts?.map((p) => p.text).join("");
+      if (raw) break;
+    }
+    if (!raw) throw lastError || new Error("Gemini returned nothing.");
   } else {
     throw new Error(`Unknown provider ${provider}`);
   }
+  opts.onModel?.(used);
   return parseJson(raw || "").slice(0, opts.count);
 }
 

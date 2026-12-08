@@ -15,13 +15,20 @@ const defaults = {
   sections: initialSections,
   resumes: tailored,
   template: "grove",
-  pageSize: "A4",
+  pageSize: "A4", // A4 | Letter: default for every export
+  exportFormat: "pdf", // pdf | doc | txt: what the Export buttons produce
   cover: coverLetter,
   queue: queueSeed,
-  provider: "ollama",
-  model: "llama3.1",
-  apiKeys: {},
+  useAi: true, // false = always use the built-in generator
+  provider: "gemini", // gemini | ollama | openai | anthropic | groq
+  model: "", // empty = the recommended model for the provider
+  apiKeys: {}, // { gemini: "...", openai: "..." } kept in this browser only
+  aiVersion: 2, // bumped when the AI settings changed shape
   ollamaUrl: "http://localhost:11434",
+  // The signed-in account, or null when nobody is signed in. The login feature calls signIn(user)
+  // after a successful login; Settings reads it and offers Sign out.
+  // user = { id, name, email, phone?, location?, headline?, links?, avatarUrl?, createdAt? }
+  user: null,
   resumeText: "", // text extracted from the uploaded master resume
   resumeFile: "",
   interviewSet: null, // { questions, source, job, createdAt, engine }
@@ -41,7 +48,12 @@ export function StoreProvider({ children }) {
   const [state, setState] = useState(() => {
     try {
       const saved = localStorage.getItem(KEY);
-      return saved ? { ...defaults, ...JSON.parse(saved) } : defaults;
+      if (!saved) return defaults;
+      const data = JSON.parse(saved);
+      const merged = { ...defaults, ...data };
+      // Older saves defaulted to Ollama with model "llama3.1": move them to the new defaults.
+      if (data.aiVersion !== 2) Object.assign(merged, { provider: "gemini", model: "", aiVersion: 2 });
+      return merged;
     } catch {
       return defaults;
     }
@@ -80,9 +92,13 @@ export function StoreProvider({ children }) {
       patch: (partial) => setState((s) => ({ ...s, ...partial })),
       // Replace everything with a backup file's contents (unknown keys are ignored).
       restore: (data) =>
-        setState(
-          Object.fromEntries(Object.keys(defaults).map((k) => [k, k in data ? data[k] : defaults[k]]))
-        ),
+        setState(() => {
+          const next = Object.fromEntries(Object.keys(defaults).map((k) => [k, k in data ? data[k] : defaults[k]]));
+          if (data.aiVersion !== 2) Object.assign(next, { provider: "gemini", model: "", aiVersion: 2 });
+          return next;
+        }),
+      signIn: (user) => setState((s) => ({ ...s, user })),
+      signOut: () => setState((s) => ({ ...s, user: null })),
       resetAll: () => {
         localStorage.removeItem(KEY);
         setState(defaults);

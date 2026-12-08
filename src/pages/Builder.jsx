@@ -1,8 +1,21 @@
 import ResumeSheet from "../components/ResumeSheet";
+import { EXPORT_FORMATS, exportResume } from "../lib/exportResume";
 import { useStore } from "../state";
 
 export default function Builder() {
   const { state, patch, updateSection, moveSection, removeSection, addSection, notify } = useStore();
+
+  const format = EXPORT_FORMATS.find((f) => f.id === state.exportFormat) || EXPORT_FORMATS[0];
+
+  function doExport() {
+    if (!state.sections.length) return notify("Add at least one section first.");
+    try {
+      exportResume(format.id, state);
+      notify(format.id === "pdf" ? "Choose “Save as PDF” in the print window." : `Saved as .${format.id}`);
+    } catch (err) {
+      notify(err.message);
+    }
+  }
 
   return (
     <div className="builder">
@@ -66,13 +79,18 @@ export default function Builder() {
             </li>
           ))}
         </ul>
-        <button
-          className="btn solid"
-          type="button"
-          onClick={() => notify(`${state.pageSize} PDF preview is ready to export.`)}
-        >
-          Export {state.pageSize} PDF
-        </button>
+        <div className="row-actions start wrap">
+          <button className="btn solid" type="button" onClick={doExport}>
+            Export {format.label} · {state.pageSize}
+          </button>
+          <label className="inline-pick">
+            <span>Format</span>
+            <select value={state.exportFormat} onChange={(e) => patch({ exportFormat: e.target.value })}>
+              {EXPORT_FORMATS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="quiet small">{format.note}</p>
       </section>
       <section className="preview-wrap">
         <p className="kicker">Live preview</p>

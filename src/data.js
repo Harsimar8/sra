@@ -165,11 +165,16 @@ export const templates = [
 ];
 
 export const providers = [
-  { id: "ollama", name: "Ollama", note: "Runs on this machine. Resume text stays local." },
-  { id: "openai", name: "OpenAI", note: "Cloud model. Requires an API key." },
-  { id: "anthropic", name: "Anthropic", note: "Cloud model. Requires an API key." },
-  { id: "gemini", name: "Gemini", note: "Cloud model. Requires an API key." },
-  { id: "groq", name: "Groq", note: "Fast cloud inference. Requires an API key." },
+  { id: "gemini", name: "Google Gemini", note: "Cloud. Fast and has a free tier. Needs an API key from aistudio.google.com.",
+    models: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash"], keyUrl: "https://aistudio.google.com/apikey" },
+  { id: "ollama", name: "Ollama", note: "Runs on this computer. Your resume never leaves it. No key needed, but Ollama must be installed and running.",
+    models: ["llama3.1", "llama3.2", "qwen2.5", "mistral"], keyUrl: "" },
+  { id: "openai", name: "OpenAI", note: "Cloud. Needs an API key.",
+    models: ["gpt-4o-mini", "gpt-4o"], keyUrl: "https://platform.openai.com/api-keys" },
+  { id: "anthropic", name: "Anthropic (Claude)", note: "Cloud. Needs an API key.",
+    models: ["claude-sonnet-5-5", "claude-haiku-5-5"], keyUrl: "https://console.anthropic.com/settings/keys" },
+  { id: "groq", name: "Groq", note: "Cloud. Very fast open models. Needs an API key.",
+    models: ["llama-3.3-70b-versatile"], keyUrl: "https://console.groq.com/keys" },
 ];
 
 export const languages =["English", "Hindi", "Español", "中文", "Português"];

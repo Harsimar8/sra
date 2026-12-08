@@ -72,7 +72,7 @@ export default function Shell({ children }) {
         ))}
         <div className="rail-foot">
           <span className="dot" />
-          {state.provider === "ollama" ? "Local model" : "Cloud model"} · {state.language}
+          {!state.useAi ? "Built-in generator" : state.provider === "ollama" ? "Local model (Ollama)" : "Cloud AI"} · {state.language}
         </div>
       </aside>
       <div className="main">

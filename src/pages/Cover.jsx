@@ -1,8 +1,21 @@
 import { useStore } from "../state";
+import { EXPORT_FORMATS, exportCoverLetter } from "../lib/exportResume";
 
 export default function Cover() {
   const { state, patch, notify } = useStore();
   const words = state.cover.trim().split(/\s+/).filter(Boolean).length;
+
+  const format = EXPORT_FORMATS.find((f) => f.id === state.exportFormat) || EXPORT_FORMATS[0];
+
+  function doExport() {
+    if (!state.cover.trim()) return notify("Write the letter first.");
+    try {
+      exportCoverLetter(format.id, { ...state, job: state.activeJob });
+      notify(format.id === "pdf" ? "Choose “Save as PDF” in the print window." : `Saved as .${format.id}`);
+    } catch (err) {
+      notify(err.message);
+    }
+  }
 
   return (
     <div className="builder">
@@ -19,8 +32,8 @@ export default function Cover() {
           <button className="btn solid" type="button" onClick={() => notify("Cover letter saved.")}>
             Save letter
           </button>
-          <button className="btn ghost" type="button" onClick={() => notify("Letter PDF queued for export.")}>
-            Export PDF
+          <button className="btn ghost" type="button" onClick={doExport}>
+            Export {format.label}
           </button>
         </div>
       </section>

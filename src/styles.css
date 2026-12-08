@@ -353,3 +353,26 @@ textarea { resize: vertical; }
   .sheet-signal { grid-template-columns: 1fr; }
   .land-bar { flex-wrap: wrap; gap: 12px; }
 }
+
+/* Settings: AI */
+.key-row { display: flex; gap: 8px; }
+.key-row input { flex: 1; min-width: 0; }
+.test-result { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 14px; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.test-result.ok { border-color: var(--teal); background: var(--sage); }
+.test-result.fail { border-color: #e5b4a4; background: rgba(197, 80, 50, 0.08); }
+.settings code { background: rgba(0, 0, 0, 0.06); padding: 1px 5px; border-radius: 6px; font-size: 0.9em; }
+
+/* Settings: account + export */
+.profile-head { display: flex; align-items: center; gap: 14px; }
+.avatar { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--teal-deep); color: #f6f1e8; font-weight: 700; font-size: 20px; object-fit: cover; flex: none; }
+.account .meta-list { margin: 0 0 6px; }
+.account h2 { margin: 0; }
+.dot-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.inline-pick { display: inline-flex; align-items: center; gap: 8px; }
+.inline-pick span { margin: 0; }
+.inline-pick select { width: auto; }
+
+/* Settings: cards flow down in balanced columns, so there are no gaps under short cards */
+.settings { display: block; column-width: 360px; column-count: 3; column-gap: 16px; }
+.settings > .panel { break-inside: avoid; margin: 0 0 16px; }
+@media (max-width: 760px) { .settings { column-count: 1; } }

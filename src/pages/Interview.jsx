@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useStore } from "../state";
+import { providers } from "../data";
 import { ACCEPT, extractText, isSupported } from "../lib/extract";
 import {
   CATEGORIES,
@@ -24,13 +25,15 @@ export default function Interview() {
   const [pasted, setPasted] = useState("");
   const [count, setCount] = useState(10);
   const [cats, setCats] = useState(CATEGORIES);
-  const [useAi, setUseAi] = useState(true);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [open, setOpen] = useState(() => new Set([0]));
   const [history, setHistory] = useState(() => state.interviewSet?.questions.map((i) => i.q) || []);
 
   const job = state.activeJob;
+  const useAi = state.useAi;
+  const provider = providers.find((p) => p.id === state.provider) || providers[0];
+  const aiOn = useAi && aiReady(state);
   const set = state.interviewSet;
 
   const sources = {
@@ -66,14 +69,19 @@ export default function Interview() {
     const opts = { count, exclude: history, categories: cats, language: state.language, level: state.level };
     let questions;
     let engine = "Built-in generator";
+    let note = "";
     try {
-      if (useAi) {
+      if (useAi && !aiReady(state)) {
+        note = ` No ${provider.name} key set, (add VITE_GEMINI_API_KEY to .env), so the built-in generator was used.`;
+      } else if (useAi) {
         try {
-          questions = await aiQuestions(text, job, { ...state, provider: "gemini" }, opts);
-          engine = "AI-generated";
+          questions = await aiQuestions(text, job, state, opts);
+          engine = `AI-generated · ${provider.name}`;
         } catch (err) {
           console.error(err);
-          notify("AI unavailable — using resume-based questions instead.");
+          const why = String(err.message || err).replace(/\s+/g, " ").slice(0, 160);
+          engine = `Built-in generator (${provider.name} failed)`;
+          note = ` ${provider.name} failed: ${why}`;
         }
       }
       if (!questions?.length) questions = localQuestions(text, job, opts).questions;
@@ -88,7 +96,7 @@ export default function Interview() {
       });
       setHistory((h) => [...h, ...questions.map((q) => q.q)]);
       setOpen(new Set([0]));
-      notify(`${questions.length} new questions ready.`);
+      notify(`${questions.length} new questions ready.${note}`);
     } finally {
       setBusy(false);
     }
@@ -187,10 +195,10 @@ export default function Interview() {
             </div>
           </div>
           <label className="check">
-            <input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} />
+            <input type="checkbox" checked={useAi} onChange={(e) => patch({ useAi: e.target.checked })} />
             <span>
-              Write with AI. If AI is unavailable, the built-in generator still writes questions
-              from this resume.
+              Write with AI ({aiOn ? `${provider.name}${state.model ? ` · ${state.model}` : ""}` : useAi ? `${provider.name}: no key yet` : "off"}).
+              If AI is unavailable, the built-in generator still writes questions from this resume.
             </span>
           </label>
           <div className="row-actions start">
