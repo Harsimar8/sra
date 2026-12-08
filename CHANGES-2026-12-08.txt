@@ -1,0 +1,115 @@
+SMART RESUME ANALYZER - CHANGES MADE ON 8 DECEMBER 2026
+=======================================================
+
+What was done today:
+  1. Interview page now writes real questions from any resume, refreshes
+     with new questions, and saves to a file.
+  2. Resume upload now really reads the PDF / Word file (before, it only
+     kept the file name).
+  3. Settings page rebuilt: About you, Appearance, Language, Your data.
+     The AI provider section and two settings that did nothing were removed.
+
+
+-------------------------------------------------------
+NEW FILES
+-------------------------------------------------------
+
+src/lib/extract.js
+  - Reads the text out of an uploaded resume, inside the browser.
+  - Works with PDF, Word (.docx), .txt and .md files.
+  - Shows a clear message if the file is a scanned image with no text.
+
+src/lib/questions.js
+  - The "brain" of the Interview page.
+  - analyzeResume(): finds skills, projects, jobs/internships,
+    achievement lines and lines with numbers (like 40%, 300 users).
+  - localQuestions(): writes questions WITHOUT AI, using the real
+    project names, jobs, skills and numbers from the resume. Also compares
+    the resume with the job description. Mixes question types evenly,
+    never repeats earlier questions on refresh, and uses the experience
+    level (Student / Fresher / Experienced) from Settings.
+  - aiQuestions(): asks an AI (Ollama by default) to write the questions.
+    If the AI is not working, the built-in writer is used instead.
+  - exportQuestions(): saves the questions as Word, .txt or .md.
+
+
+-------------------------------------------------------
+CHANGED FILES
+-------------------------------------------------------
+
+src/pages/Interview.jsx  (rebuilt)
+  - Choose the resume: Master resume, Builder sections, upload another
+    resume, or paste text.
+  - Shows what was found in the resume (skills, projects, roles).
+  - Choose how many questions (5-20) and which types.
+  - "Write with AI" checkbox.
+  - Generate / Refresh button - each refresh gives new questions.
+  - Expand all / Collapse all.
+  - Save buttons: .md, .txt, Word.
+  - The last set of questions stays after reloading the page.
+
+src/pages/Master.jsx
+  - Upload now reads the real text of the PDF / Word file and saves it.
+  - Shows how many words were read.
+  - "Remove and use the sample" link.
+
+src/pages/Settings.jsx  (rebuilt)
+  - NEW "About you": target role + company, and experience level.
+  - NEW "Appearance": theme (Light / Dark / same as device),
+    accent colour (Teal / Blue / Copper / Plum), text size (Small /
+    Normal / Large).
+  - "Language": kept, now explains it is for AI answers only.
+  - NEW "Your data": Download backup, Load backup, Delete everything
+    (asks before deleting).
+  - REMOVED: AI provider section (provider, model, API key, Ollama
+    address), "Prepare interview notes after tailoring", "Queue
+    cooldown", and the "Save settings" button (everything saves
+    automatically).
+
+src/state.jsx
+  - Added saved values: resumeText, resumeFile, interviewSet, level,
+    theme, accent, textSize (also apiKeys and ollamaUrl for the AI).
+  - Removed: autoInterview, cooldown.
+  - Added restore() for "Load backup" and resetAll() for
+    "Delete everything".
+  - Applies the theme, accent colour and text size to the whole app.
+
+src/styles.css
+  - Styles for the new Interview page (resume buttons, question tags,
+    found-in-resume box).
+  - Styles for the new Settings controls.
+  - Dark theme, 4 accent colours and 3 text sizes.
+  - Input boxes now follow the theme colour.
+
+src/pages/Queue.jsx
+  - Removed the "Cooldown between jobs is X seconds" sentence
+    (the setting was removed).
+
+package.json  and  package-lock.json
+  - Added 2 libraries:
+      pdfjs-dist - reads PDF files
+      mammoth    - reads Word (.docx) files
+
+
+-------------------------------------------------------
+CHANGED AND THEN UNDONE (no change left in these files)
+-------------------------------------------------------
+
+vite.config.js, .gitignore, src/data.js, src/components/Shell.jsx
+  - These were changed for the "one AI only" idea and then put back
+    exactly as they were, when you asked to undo it.
+
+.env.example
+  - Created for the "one AI only" idea, then deleted.
+
+
+-------------------------------------------------------
+NOTES
+-------------------------------------------------------
+
+- AI on the Interview page now uses Ollama (free, runs on your own
+  computer). If Ollama is not installed or running, the built-in
+  question writer is used, so the page always works.
+- The old fixed interview list ("interview") in src/data.js is no longer
+  used by any page. It can be deleted later.
+- Run the project with:  npm run dev   then open  http://localhost:5173
